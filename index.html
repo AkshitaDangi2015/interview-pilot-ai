@@ -13,8 +13,9 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <h1>Prepare for your next interview</h1>
 <p>Find topics to review and practice one question at a time.</p>
 <article><form id="setup" autocomplete="off">
-<section><label>Job description<textarea required rows="6" id="job" placeholder="Paste the role requirements"></textarea></label>
-<label>CV<textarea required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></label></section>
+<small>Paste text or import PDF / DOCX · 5 MiB maximum · Review the extracted text before analysis.</small>
+<section><div style="flex:1;min-width:220px"><label>Job description<input type="file" accept=".pdf,.docx" data-field="job"></label><textarea aria-label="job text" maxlength="40000" required rows="6" id="job" placeholder="Paste the role requirements"></textarea></div>
+<div style="flex:1;min-width:220px"><label>CV<input type="file" accept=".pdf,.docx" data-field="cv"></label><textarea aria-label="cv text" maxlength="40000" required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></div></section>
 <label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
 <p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
 <header><button id="submitBtn">Build practice plan →</button><button type="reset">Clear session</button></header>
@@ -25,16 +26,39 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <button id="next">Next question →</button></article>
 <script>
 let questions=[], i=0, version=0;
+const uploads = document.querySelectorAll('[data-field]');
+function busy(value){
+ for(const input of uploads) input.disabled=value;
+ submitBtn.disabled=value;
+}
+for(const input of uploads) input.onchange=async()=>{
+ const file=input.files[0], field=document.getElementById(input.dataset.field);
+ input.value='';
+ if(!file)return;
+ if(file.size>5*1024*1024){statusMsg.textContent='Choose a file up to 5 MiB.';return}
+ if(field.value && !confirm('Replace the current text after a successful import?'))return;
+ const run=++version;
+ busy(true);field.readOnly=true;statusMsg.textContent='Reading document locally…';
+ try{
+  const response=await fetch('/extract',{method:'POST',body:file});
+  const data=await response.json();
+  if(run!==version)return;
+  if(!response.ok){statusMsg.textContent=data.detail;return}
+  field.value=data.text;results.hidden=true;
+  statusMsg.textContent='Imported. Check the text before building your plan.';
+ }catch{if(run===version)statusMsg.textContent='Import failed. Paste the text instead.'}
+ finally{if(run===version){busy(false);field.readOnly=false}}
+};
 function show(){
  counter.textContent='Question '+(i+1)+' of '+questions.length;
  question.textContent=questions[i]; answer.value='';
  next.textContent=i===questions.length-1?'Practice again':'Next question →';
 }
 next.onclick=()=>{i=(i+1)%questions.length;show()};
-setup.onreset=()=>{version++;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{version++;busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();const run=++version;
- results.hidden=true;submitBtn.disabled=true;statusMsg.textContent='Preparing questions…';
+ results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({job:job.value,cv:cv.value,profile:profile.value,ollama:model.checked})});
@@ -49,6 +73,6 @@ setup.onsubmit=async e=>{
  if(!data.plan.length)topics.textContent='No supported job keywords found. Try Python, SQL or Docker.';
  questions=data.questions;i=0;show();statusMsg.textContent=data.mode;results.hidden=false;results.scrollIntoView();
  }catch{if(run===version)statusMsg.textContent='Check input length and local server.'}
- finally{if(run===version)submitBtn.disabled=false}
+ finally{if(run===version)busy(false)}
 };
 </script>

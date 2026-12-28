@@ -1,6 +1,6 @@
 # InterviewPilot AI
 
-Practice interview questions locally using a pasted job description, CV and optional public professional notes. No email or calendar integration.
+Practice interview questions locally using a job description, CV and optional public professional notes. No email or calendar integration.
 
 ## Run locally with Python 3.12
 
@@ -20,8 +20,14 @@ The default uses templates. For an optional extra question, install Ollama, run 
 
 ## Privacy and scope
 
-Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Answers stay in the page and clear on advance. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic public research, document uploads, cloud models and answer evaluation are future work.
+Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Answers stay in the page and clear on advance. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic public research, cloud models and answer evaluation are future work.
 
 ## Publishing
 
 Configure origin and mirror as the two destination Git remotes. Run `bash sync.sh` after reviewing and committing changes on main. It preflights both destinations, pushes the same commit without force, then compares remote hashes. Separate pushes are not atomic. If one fails, fix access and rerun. No automatic background synchronization.
+
+## Import a CV or job description
+
+Select a trusted PDF or DOCX beside either input. The local server extracts text in memory and returns it for review. Edit the text to remove contact details before building your plan. Files are limited to 5 MiB, PDFs to 30 pages, DOCX body XML to 5 MiB and imported text to 40,000 characters per field.
+
+DOCX body paragraphs and table cells are supported. Headers, images and complex layouts may lose information. Unlock encrypted PDFs first. Scans require separate OCR. Keep the server on localhost and only import trusted files.
