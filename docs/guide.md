@@ -53,3 +53,11 @@ Finish or skip the remaining topics to see a browser-only report. It groups answ
 Rules detect rationale phrases, short sentence sequences and evidence language. Counts can miss good answers or include unsupported claims. They do not measure technical correctness, hiring readiness or spoken delivery. Unanswered topics are excluded from the counts. Restart or clear the session to remove the report. An optional text download contains answer excerpts and remains on your device after reset. Keep it private.
 
 Run the additional report tests with Node 20 or later using `node --test tests/report.test.cjs`.
+
+## Lite AI · Optional on-device matching
+
+Basic mode needs no weights. For local FastAPI use, run `bash scripts/setup-lite.sh` once on Linux with curl, tar and sha256sum. The script downloads the pinned Xenova/all-MiniLM-L6-v2 quantized ONNX model, vocabulary and ONNX Runtime Web 1.20.1 distribution, checks the five runtime files and installs them under web/lite. Allow additional temporary space for the npm archive. No model binaries are tracked by Git.
+
+Open the app on localhost or HTTPS. Choose **Enable Lite AI**, then **Analyze topics**. The first browser load transfers about 34.5 MB. Actual working RAM can be higher. A single WebAssembly worker compares up to 12 job excerpts against 40 CV excerpts using uncased WordPiece tokenization, mean pooling and cosine similarity. Up to five results above a heuristic threshold of 0.32 appear after the topic list. The English-oriented matching is suggestive only. It never adds skills to the CV or changes priority labels.
+
+The app caches only weights, vocabulary and WASM via Cache Storage where available. Unload stops the worker. Delete model cache clears that named browser cache, leaving local server assets and ordinary browser cache alone. Session reset stops the worker. An optional local Playwright check runs via `node tests/lite.cjs` with Playwright and its Chromium installed and the FastAPI server on 127.0.0.1:8137.

@@ -1,0 +1,5 @@
+afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1  web/lite/model.onnx
+207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea  web/lite/engine.wasm
+07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3  web/lite/vocab.txt
+745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8  web/lite/engine.js
+e66568724f8848e57cc2a56e4bea3a5b86ce3ff81b2da11eac8ed7ab02b27bd4  web/lite/ort.wasm.min.js

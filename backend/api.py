@@ -191,3 +191,17 @@ def report_script():
 @app.get("/controls.js")
 def controls_script():
     return FileResponse(WEB / "controls.js", media_type="text/javascript")
+
+
+@app.get("/lite-ui.js")
+def lite_script():
+    return FileResponse(WEB / "lite-ui.js", media_type="text/javascript")
+
+
+@app.get("/lite/{name}")
+def lite_assets(name: str):
+    allowed = {"worker.js", "engine.js", "ort.wasm.min.js", "engine.wasm",
+               "model.onnx", "vocab.txt"}
+    if name not in allowed or not (WEB / "lite" / name).is_file():
+        raise HTTPException(404, "Run bash scripts/setup-lite.sh first.")
+    return FileResponse(WEB / "lite" / name, headers={"Cache-Control":"no-store"})

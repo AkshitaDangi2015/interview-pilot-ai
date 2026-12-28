@@ -36,3 +36,5 @@ Open http://127.0.0.1:8000. Try a role asking for Python, Docker and SQL, a CV m
 ## Development
 
 Run `python -m unittest` and `node --test tests/report.test.cjs` from the repository root. Use Python 3.12 and Node 20 or later. Keep personal documents, tokens and reports out of Git. The local server is intended for loopback use. Optional network features and their data boundaries are described in the [guide](docs/guide.md).
+
+[Enable optional browser-based MiniLM matching](docs/guide.md#lite-ai--optional-on-device-matching)

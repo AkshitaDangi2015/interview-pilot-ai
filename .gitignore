@@ -9,3 +9,9 @@ private/
 node_modules/
 interview-report*.txt
 .DS_Store
+
+web/lite/model.onnx
+web/lite/engine.wasm
+web/lite/vocab.txt
+web/lite/engine.js
+web/lite/ort.wasm.min.js

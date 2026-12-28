@@ -356,6 +356,7 @@ setup.onsubmit=async e=>{
  if(!response.ok)throw Error();
  const data=await response.json();if(run!==version)return;
  displayStudy(data.study);clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
+ window.compareLite?.();
  topics.replaceChildren();
  for(const row of data.plan){
  const li=document.createElement('li'), a=document.createElement('a');
@@ -380,3 +381,4 @@ setup.onsubmit=async e=>{
  finally{if(run===version)busy(false)}
 };
 </script>
+<script src="/lite-ui.js"></script>
