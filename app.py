@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, HTTPException
 from analysis_agents import analyze, cloud_payload, coach, Finding
 from documents import router
 import webjobs
+import research
 from fastapi.responses import FileResponse
 from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, Field
@@ -34,6 +35,8 @@ DOCS = {
 class Inputs(BaseModel):
     cv: str = Field(min_length=1, max_length=40000)
     job: str = Field(min_length=1, max_length=40000)
+    sources: list[research.Source] = Field(default_factory=list, max_length=8)
+    round_type: research.Round = "Technical"
     profile: str = Field(default="", max_length=5000)
     local_analysis: bool = False
     ollama: bool = False
@@ -49,7 +52,12 @@ class State(TypedDict, total=False):
     ollama: bool
     experience: list[Finding]
     requirements: list[Finding]
-    interests: list[str]
+    sources: list[dict]
+    round_type: str
+    people: list[dict]
+    organizations: list[dict]
+    perspectives: list[dict]
+    cards: list[dict]
     plan: list[dict]
     questions: list[str]
     mode: str
@@ -57,11 +65,8 @@ class State(TypedDict, total=False):
 
 def extract(source, target):
     def run(state):
-        if source != "profile":
-            items, mode = analyze(state[source], source == "job", DOCS, state["local_analysis"])
-            return {target:items, target+"_mode":mode}
-        return {target: [skill for skill in DOCS
-                         if re.search(r"\b" + skill + r"\b", state[source], re.I)]}
+        items, mode = analyze(state[source], source == "job", DOCS, state["local_analysis"])
+        return {target:items, target+"_mode":mode}
     return run
 
 
@@ -73,7 +78,7 @@ def compare(state):
         hit = cv.get(skill.casefold())
         action = (f"Prepare a concrete example of {skill} and its outcome." if hit else
                   f"Review {skill} and try a small exercise or identify transferable experience.")
-        rows.append(dict(skill=skill, mentioned=bool(hit), overlap=skill in state["interests"],
+        rows.append(dict(skill=skill, mentioned=bool(hit), overlap=False,
                          url=DOCS.get(skill), requirement=req.kind, job_quote=req.quote,
                          evidence=hit.kind if hit else "no CV evidence",
                          cv_quote=hit.quote if hit else "", action=action))
@@ -83,15 +88,8 @@ def compare(state):
 
 
 def recruiter(state):
-    questions = []
-    for row in state["plan"]:
-        skill = row["skill"]
-        questions.append(
-            f"Describe a decision you made using {skill}. What changed as a result?"
-            if row["mentioned"] else
-            f"How would you approach a first assignment using {skill}? How would you verify your work?"
-        )
-    questions.append("Which past project best prepares you for this role, and why?")
+    cards = state["cards"]
+    questions = [card["prompt"] for card in cards]
     mode = "Offline templates"
     if state["ollama"]:
         # Only pass allowlisted terms to the model.
@@ -105,29 +103,39 @@ def recruiter(state):
                 answer = response.raise_for_status().json()["response"].strip()
                 if answer:
                     questions.insert(0, answer[:600])
+                    cards.insert(0, dict(id="model-question", prompt=answer[:600],
+                        angle="General", reason="Local model", refs=[],
+                        follow="Which alternative would you test?", rubric="Explain a trade-off."))
                     mode = "Ollama + offline templates"
                 else:
                     mode = "Empty model reply · offline templates"
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
             mode = "Ollama unavailable · offline templates"
-    return {"questions": questions, "mode": mode}
+    return {"cards": cards, "questions": questions, "mode": mode}
 
 
 graph = StateGraph(State)
-workers = {"resume": ("cv", "experience"), "role": ("job", "requirements"),
-           "interviewer": ("profile", "interests")}
+workers = {"resume": ("cv", "experience"), "role": ("job", "requirements")}
 for name, fields in workers.items():
     graph.add_node(name, extract(*fields))
     graph.add_edge(START, name)
 graph.add_node("compare", compare)
 graph.add_node("recruiter", recruiter)
 graph.add_edge(list(workers), "compare")
-graph.add_edge("compare", "recruiter")
+for name, group in [("people","Interviewer"), ("organizations","Company")]:
+    graph.add_node(name+"_research", research.researcher(group, name))
+    graph.add_edge(START, name+"_research")
+graph.add_node("persona", research.persona)
+graph.add_edge(["people_research","organizations_research"], "persona")
+graph.add_node("strategy", research.strategy)
+graph.add_edge(["compare","persona"], "strategy")
+graph.add_edge("strategy", "recruiter")
 graph.add_edge("recruiter", END)
 workflow = graph.compile()
 app = FastAPI()
 app.include_router(router)
 app.include_router(webjobs.router)
+app.include_router(research.router)
 
 
 @app.get("/")
@@ -138,7 +146,7 @@ def home():
 @app.post("/prepare")
 def prepare(data: Inputs):
     result = workflow.invoke(data.model_dump())
-    return dict(plan=result["plan"], questions=result["questions"],
+    return dict(cards=result["cards"], perspectives=result["perspectives"], plan=result["plan"], questions=result["questions"],
                 mode=f'CV · {result["experience_mode"]} / Job · {result["requirements_mode"]} / {result["mode"]}',
                 preview=cloud_payload(result["plan"], DOCS))
 

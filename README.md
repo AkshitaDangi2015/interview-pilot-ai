@@ -24,7 +24,7 @@ For optional coaching, configure OPENAI_API_KEY in the server environment before
 
 ## Privacy and scope
 
-Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Answers stay in the page and clear on advance. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic public research and answer evaluation are future work.
+Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Completed answers stay in this tab until reset or reload. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic source discovery and answer evaluation are future work.
 
 ## Publishing
 
@@ -41,3 +41,11 @@ DOCX body paragraphs and table cells are supported. Headers, images and complex 
 Paste a single public HTTPS vacancy URL and click **Import job**. Review the editable result before building a plan. The site receives the URL including its query and sees the server IP. Avoid signed or personal links. The request sends no CV, browser cookies or interviewer notes.
 
 The importer checks public IPv4 addresses, pins the connection and verifies the site's TLS certificate. It reads up to 2 MiB of uncompressed static HTML on port 443, preferring Schema.org JobPosting JSON-LD. It does not follow redirects, sign in or run JavaScript. For restricted or incomplete results, paste the job text yourself.
+
+## Prepare for an interviewer or panel
+
+Add up to eight labeled interviewer or company sources. Paste professional notes, or explicitly import a direct public HTTPS biography, engineering article or company page. Check identity, attribution and relevance yourself. Import uses the job importer’s network safeguards, sends only the page request, and keeps up to 12,000 characters per page. Editing an excerpt can change its meaning. Citations link to the original page for checking. No background searches or private account access occur.
+
+Select Technical, System design or Behavioral. LangGraph processes reviewed sources locally in parallel with CV and role analysis. A separate persona step maps keyword mentions to reliability, evaluation, scale or impact. Source confidence is a heuristic (low for notes, medium for linked excerpts). It does not measure a person’s intentions or predict actual questions. Priority follows role requirements and CV evidence, then interviewer and company overlap. Related sources guide the scenario, follow-up and self-check. Without recognized themes you get general practice.
+
+Enter an answer and advance to save it in this tab. Changing context and rebuilding skips completed topics by skill, including when you change rounds. Blank answers can return. Restart for a fresh round. Clear session before switching candidates. Self-checks are prompts, not automated scoring.

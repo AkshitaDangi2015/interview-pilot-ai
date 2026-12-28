@@ -21,6 +21,13 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <section><div style="flex:1;min-width:220px"><label>Job description<input type="file" accept=".pdf,.docx" data-field="job"></label><textarea aria-label="job text" maxlength="40000" required rows="6" id="job" placeholder="Paste the role requirements"></textarea></div>
 <div style="flex:1;min-width:220px"><label>CV<input type="file" accept=".pdf,.docx" data-field="cv"></label><textarea aria-label="cv text" maxlength="40000" required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></div></section>
 <label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
+<details open><summary>Professional context · optional</summary>
+<p><small>Add public bios, articles or company pages. Import contacts only the supplied site. Check the source and remove unrelated material before building your plan.</small></p>
+<div id="sources"></div>
+<button type="button" id="addPerson">+ Interviewer</button>
+<button type="button" id="addCompany">+ Company source</button>
+</details>
+<p>Practice round <select id="roundType"><option>Technical</option><option>System design</option><option>Behavioral</option></select></p>
 <p><label><input id="localAI" type="checkbox"> Analyze CV and job text with local Ollama</label></p>
 <p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
 <header><button id="submitBtn">Build practice plan →</button><button type="reset">Clear session</button></header>
@@ -31,9 +38,13 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <p>Only these skill labels and categories accompany the coaching prompt. API charges may apply.</p>
 <pre id="preview" style="white-space:pre-wrap"></pre>
 <button id="sendCloud" type="button">Send these labels to OpenAI once</button>
-<p id="advice"></p></details><h2 id="counter"></h2><p id="question"></p>
+<p id="advice"></p></details><h2>Practice perspectives</h2><small>These are practice hypotheses based on topic mentions. Confidence reflects the source type. Verify edited excerpts against the original.</small>
+<div id="angles"></div><h2 id="counter"></h2><div id="rationale"></div><h3 id="question"></h3>
+<details id="probe"><summary>Follow-up and self-check</summary><p id="followup"></p></details>
 <textarea id="answer" placeholder="Practice your answer here. It stays in this tab." rows="4"></textarea>
-<button id="next">Next question →</button></article>
+<button id="next">Next question →</button>
+<h3>Saved answers · this tab only</h3><div id="saved"></div>
+<button id="restart">Restart and clear answers</button></article>
 <script>
 let questions=[], i=0, version=0;
 const uploads = document.querySelectorAll('[data-field]');
@@ -79,12 +90,65 @@ for(const input of uploads) input.onchange=async()=>{
  }catch{if(run===version)statusMsg.textContent='Import failed. Paste the text instead.'}
  finally{if(run===version){busy(false);field.readOnly=false}}
 };
-function show(){
- counter.textContent='Question '+(i+1)+' of '+questions.length;
- question.textContent=questions[i]; answer.value='';
- next.textContent=i===questions.length-1?'Practice again':'Next question →';
+const sourcesBox=document.getElementById('sources');
+let completed=new Map(), cards=[];
+function addSource(group){
+ if(sourcesBox.children.length>=8)return;
+ const box=document.createElement('fieldset');
+ box.style.cssText='border:1px solid #ccd8d1;margin:14px 0;border-radius:12px;min-width:0';
+ box.innerHTML='<legend></legend><input placeholder="Source label" aria-label="Source label" maxlength="80"> <input placeholder="Public HTTPS URL" aria-label="Source link"> <button type="button">Import page</button> <button type="button">Remove</button><small role="status"></small><textarea rows="3" maxlength="12000" aria-label="Reviewed professional notes" placeholder="Paste notes or review imported text"></textarea>';
+ box.querySelector('legend').textContent=group;
+ const [name,url]=box.querySelectorAll('input'),[read,remove]=box.querySelectorAll('button');
+ const note=box.querySelector('textarea'), msg=box.querySelector('small');
+ box.record=()=>({group,label:name.value.trim()||group+' '+(Array.from(sourcesBox.children).indexOf(box)+1),url:box.source||null,text:note.value});
+ remove.onclick=()=>box.remove();
+ url.oninput=()=>{box.source=null;msg.textContent='Link changed. Import again to cite it.'};
+ read.onclick=async()=>{
+  if(!url.value.trim() || (note.value&&!confirm('Replace these notes on successful import?')))return;
+  read.disabled=url.disabled=note.readOnly=true;msg.textContent='Reading…';
+  try{
+   const r=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json','X-Research':'1'},body:JSON.stringify({url:url.value.trim()})});
+   const data=await r.json();
+   if(!r.ok){msg.textContent=' Could not read page. Paste notes instead.';return}
+   box.source=url.value.trim();note.value=data.text;msg.textContent=data.shortened?' Review first 12,000 characters.':' Review before using.';
+  }catch{msg.textContent=' Import failed. Paste notes instead.'}
+  finally{read.disabled=url.disabled=note.readOnly=false}
+ };
+ sourcesBox.append(box);
 }
-next.onclick=()=>{i=(i+1)%questions.length;show()};
+addPerson.onclick=()=>addSource('Interviewer');
+addCompany.onclick=()=>addSource('Company');
+function cite(parent,item){
+ const p=document.createElement('p'),label=document.createElement(item.url?'a':'b');
+ if(item.url){label.href=item.url;label.rel='noreferrer';label.target='_blank'}
+ label.textContent=item.label;
+ p.append(label,' · ',item.quote);parent.append(p);
+}
+function show(){
+ const card=cards[i];
+ const done=!card;
+ answer.hidden=next.hidden=probe.hidden=done;
+ rationale.replaceChildren();probe.open=false;
+ counter.textContent=done?'Practice complete':'Question '+(i+1)+' of '+cards.length;
+ question.textContent=done?'Review your answers below or start another round.':card.prompt;
+ answer.value='';
+ if(done)return;
+ rationale.textContent=card.angle+' · '+card.reason;
+ for(const ref of card.refs)cite(rationale,ref);
+ followup.textContent=card.follow+' '+card.rubric;
+ next.textContent=i===cards.length-1?'Finish round':'Next question →';
+}
+next.onclick=()=>{
+ const card=cards[i];
+ if(answer.value.trim()){
+  completed.set(card.id,card);
+  const entry=document.createElement('p');
+  entry.textContent=card.prompt+' — '+answer.value;
+  saved.append(entry);
+ }
+ i++;show();
+};
+restart.onclick=()=>{completed.clear();saved.replaceChildren();cards=questions;i=0;show()};
 function clearCloud(){
  cloud.open=false;preview.textContent=advice.textContent='';sendCloud.disabled=false;
 }
@@ -98,13 +162,15 @@ sendCloud.onclick=async()=>{
  }catch{if(run===version)advice.textContent='Cloud unavailable.'}
  finally{if(run===version)sendCloud.disabled=false}
 };
-setup.onreset=()=>{version++;clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{version++;completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
- e.preventDefault();const run=++version;
+ e.preventDefault();
+ if(answer.value.trim()&&!confirm('Rebuilding clears the current draft. Completed answers stay in this tab. Continue?'))return;
+ const run=++version;
  results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
+ body:JSON.stringify({sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
  if(!response.ok)throw Error();
  const data=await response.json();if(run!==version)return;
  clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
@@ -123,7 +189,11 @@ setup.onsubmit=async e=>{
  li.append(details);topics.append(li);
  }
  if(!data.plan.length)topics.textContent='No supported job keywords found. Try Python, SQL or Docker.';
- questions=data.questions;i=0;show();statusMsg.textContent=data.mode;results.hidden=false;results.scrollIntoView();
+ angles.replaceChildren();
+ for(const p of data.perspectives)cite(angles,{...p,label:p.label+' · '+p.angle+' · '+p.confidence+' confidence'});
+ if(!data.perspectives.length)angles.textContent='General practice. No recognized professional themes.';
+ questions=data.cards;cards=questions.filter(c=>!completed.has(c.id));i=0;show();
+ submitBtn.textContent='Replan remaining questions →';statusMsg.textContent=data.mode;results.hidden=false;results.scrollIntoView();
  }catch{if(run===version)statusMsg.textContent='Check input length and local server.'}
  finally{if(run===version)busy(false)}
 };
