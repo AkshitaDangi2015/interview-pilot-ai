@@ -14,6 +14,10 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <p>Find topics to review and practice one question at a time.</p>
 <article><form id="setup" autocomplete="off">
 <small>Paste text or import PDF / DOCX · 5 MiB maximum · Review the extracted text before analysis.</small>
+<p><label>Public job posting
+<input id="posting" style="padding:12px;width:min(100%,420px)" maxlength="4096" placeholder="https://company.example/jobs/123"></label>
+<button id="importJob" type="button">Import job</button><br>
+<small>Contacts the site only on import. Avoid private or signed links. You can also paste text below.</small></p>
 <section><div style="flex:1;min-width:220px"><label>Job description<input type="file" accept=".pdf,.docx" data-field="job"></label><textarea aria-label="job text" maxlength="40000" required rows="6" id="job" placeholder="Paste the role requirements"></textarea></div>
 <div style="flex:1;min-width:220px"><label>CV<input type="file" accept=".pdf,.docx" data-field="cv"></label><textarea aria-label="cv text" maxlength="40000" required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></div></section>
 <label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
@@ -27,7 +31,27 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <script>
 let questions=[], i=0, version=0;
 const uploads = document.querySelectorAll('[data-field]');
+const postingField=document.getElementById('posting');
+const importButton=document.getElementById('importJob');
+importButton.onclick=async()=>{
+ const url=postingField.value.trim();
+ if(!url){statusMsg.textContent='Enter a public HTTPS job URL.';return}
+ if(job.value && !confirm('Replace the job description after a successful import?'))return;
+ const run=++version;
+ busy(true);job.readOnly=true;statusMsg.textContent='Reading public posting…';
+ try{
+  const response=await fetch('/job-url',{method:'POST',
+    headers:{'Content-Type':'application/json','X-Job-Import':'1'},body:JSON.stringify({url})});
+  const data=await response.json();
+  if(run!==version)return;
+  if(!response.ok){statusMsg.textContent=data.detail;return}
+  job.value=data.text;results.hidden=true;
+  statusMsg.textContent='Review the imported text and remove unrelated page content.';
+ }catch{if(run===version)statusMsg.textContent='Import failed. Paste the description instead.'}
+ finally{if(run===version){busy(false);job.readOnly=false}}
+};
 function busy(value){
+ importButton.disabled=postingField.disabled=value;
  for(const input of uploads) input.disabled=value;
  submitBtn.disabled=value;
 }

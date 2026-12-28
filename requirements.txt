@@ -44,3 +44,5 @@ xxhash==4.1.0
 zstandard==0.26.0
 defusedxml==0.7.1
 pypdf==7.4.2
+beautifulsoup4==4.15.0
+soupsieve==4.1.6

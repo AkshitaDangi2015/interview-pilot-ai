@@ -6,6 +6,7 @@ from typing import TypedDict
 import httpx
 from fastapi import FastAPI
 from documents import router
+import webjobs
 from fastapi.responses import FileResponse
 from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, Field
@@ -108,6 +109,7 @@ graph.add_edge("recruiter", END)
 workflow = graph.compile()
 app = FastAPI()
 app.include_router(router)
+app.include_router(webjobs.router)
 
 
 @app.get("/")

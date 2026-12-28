@@ -31,3 +31,9 @@ Configure origin and mirror as the two destination Git remotes. Run `bash sync.s
 Select a trusted PDF or DOCX beside either input. The local server extracts text in memory and returns it for review. Edit the text to remove contact details before building your plan. Files are limited to 5 MiB, PDFs to 30 pages, DOCX body XML to 5 MiB and imported text to 40,000 characters per field.
 
 DOCX body paragraphs and table cells are supported. Headers, images and complex layouts may lose information. Unlock encrypted PDFs first. Scans require separate OCR. Keep the server on localhost and only import trusted files.
+
+## Import a public job link
+
+Paste a single public HTTPS vacancy URL and click **Import job**. Review the editable result before building a plan. The site receives the URL including its query and sees the server IP. Avoid signed or personal links. The request sends no CV, browser cookies or interviewer notes.
+
+The importer checks public IPv4 addresses, pins the connection and verifies the site's TLS certificate. It reads up to 2 MiB of uncompressed static HTML on port 443, preferring Schema.org JobPosting JSON-LD. It does not follow redirects, sign in or run JavaScript. For restricted or incomplete results, paste the job text yourself.
