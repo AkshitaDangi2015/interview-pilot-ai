@@ -14,13 +14,17 @@ Open http://127.0.0.1:8000. Try a role asking for Python, Docker and SQL, a CV m
 
 ## How it works
 
-LangGraph runs three parallel keyword extractors, joins their results and prioritizes job terms absent from the CV, breaking ties by overlap with interviewer notes. The catalog in app.py covers 11 technologies. Matches include negations and do not establish competence. Documentation links are curated. Questions are practice prompts, not predictions.
+LangGraph analyzes the CV, job and interviewer notes in parallel. Offline rules recognize 11 technologies, section headings and common experience verbs. Required topics come first, followed by unspecified and preferred ones. Within each group, missing CV evidence and interviewer overlap increase priority. Expand each topic to check the supporting quotes. Rules can misread negation or mixed requirements. Mentions do not establish competence.
 
-The default uses templates. For an optional extra question, install Ollama, run `ollama pull qwen2.5:3b`, start Ollama locally and check the box. Only catalog entries and match flags go to the local model. Tests simulate its response.
+### Optional AI
+
+Install Ollama, run `ollama pull qwen2.5:3b` and start the local service. Select local analysis to send CV and job text separately to localhost after basic email and phone masking. This is not full anonymization. Pydantic checks the response schema. Model findings must include a literal skill in a quote found in the document. Review classifications yourself. Invalid replies fall back to rules. The separate extra question checkbox sends only catalog labels and categories to Ollama.
+
+For optional coaching, configure OPENAI_API_KEY in the server environment before starting. Expand the preview after analysis. Each explicit send requests one exercise and one question from OpenAI gpt-4o-mini using only the displayed catalog labels and categories plus a fixed prompt. Charges may apply. Cloud coaching is never a fallback for local errors. Provider tests use mocks.
 
 ## Privacy and scope
 
-Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Answers stay in the page and clear on advance. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic public research, cloud models and answer evaluation are future work.
+Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Answers stay in the page and clear on advance. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic public research and answer evaluation are future work.
 
 ## Publishing
 

@@ -26,3 +26,37 @@ class Tests(unittest.TestCase):
             result = client.request("POST","/prepare",json={"cv":"secret","job":"SQL","ollama":True})
             self.assertNotIn("secret", str(post.call_args))
             self.assertEqual(result.json()["questions"][0], "Why SQL?")
+
+    def test_priority_and_evidence(self):
+        plan = client.post("/prepare", json={
+            "cv":"Projects:\nBuilt Python API\nNo SQL experience",
+            "job":"Preferred: Docker\nRequired: SQL and Python"}).json()["plan"]
+        self.assertEqual([x["skill"] for x in plan], ["SQL","Python","Docker"])
+        self.assertFalse(plan[0]["mentioned"])
+        self.assertEqual(plan[1]["evidence"], "project")
+        self.assertEqual(plan[1]["cv_quote"], "Built Python API")
+
+    def test_grounding(self):
+        from analysis_agents import analyze
+        with patch("httpx.Client.post") as post:
+            post.return_value.raise_for_status.return_value.json.return_value = {
+                "response": '{"items":[{"skill":"Go","quote":"Built Go API","kind":"project"},'
+                            '{"skill":"Rust","quote":"Used Rust","kind":"experience"}]}'}
+            items, _ = analyze("Built Go API", False, [], True)
+            self.assertEqual([i.skill for i in items], ["Go"])
+            post.return_value.raise_for_status.return_value.json.return_value = {"response":"bad"}
+            self.assertEqual(analyze("SQL required",True,["SQL"],True)[0][0].kind,"required")
+
+    def test_consent(self):
+        preview = client.post("/prepare",json={"cv":"Confidential Python","job":"SQL",
+                                             "profile":"Sensitive SQL"}).json()["preview"]
+        headers = {"x-confirm-cloud":"yes"}
+        with patch("app.coach") as coach:
+            self.assertEqual(client.post("/coach",json=preview).status_code,400)
+            self.assertEqual(client.post("/coach",json=[dict(preview[0],quote="secret")],
+                                         headers=headers).status_code,400)
+            coach.assert_not_called()
+            coach.return_value = {"exercise":"Try a join","question":"Why?"}
+            self.assertEqual(client.post("/coach",json=preview,headers=headers).status_code,200)
+            coach.assert_called_once_with([{"skill":"SQL","requirement":"unspecified",
+                                            "evidence":"no CV evidence"}])

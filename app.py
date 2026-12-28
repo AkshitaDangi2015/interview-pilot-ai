@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import TypedDict
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, HTTPException
+from analysis_agents import analyze, cloud_payload, coach, Finding
 from documents import router
 import webjobs
 from fastapi.responses import FileResponse
@@ -34,6 +35,7 @@ class Inputs(BaseModel):
     cv: str = Field(min_length=1, max_length=40000)
     job: str = Field(min_length=1, max_length=40000)
     profile: str = Field(default="", max_length=5000)
+    local_analysis: bool = False
     ollama: bool = False
 
 
@@ -41,9 +43,12 @@ class State(TypedDict, total=False):
     cv: str
     job: str
     profile: str
+    local_analysis: bool
+    experience_mode: str
+    requirements_mode: str
     ollama: bool
-    experience: list[str]
-    requirements: list[str]
+    experience: list[Finding]
+    requirements: list[Finding]
     interests: list[str]
     plan: list[dict]
     questions: list[str]
@@ -51,17 +56,30 @@ class State(TypedDict, total=False):
 
 
 def extract(source, target):
-    def analyze(state):
+    def run(state):
+        if source != "profile":
+            items, mode = analyze(state[source], source == "job", DOCS, state["local_analysis"])
+            return {target:items, target+"_mode":mode}
         return {target: [skill for skill in DOCS
                          if re.search(r"\b" + skill + r"\b", state[source], re.I)]}
-    return analyze
+    return run
 
 
 def compare(state):
-    rows = [dict(skill=s, mentioned=s in state["experience"],
-                 overlap=s in state["interests"], url=DOCS[s])
-            for s in state["requirements"]]
-    return {"plan": sorted(rows, key=lambda r: (r["mentioned"], not r["overlap"]))}
+    cv = {item.skill.casefold():item for item in state["experience"]}
+    rows = []
+    for req in state["requirements"]:
+        skill = req.skill
+        hit = cv.get(skill.casefold())
+        action = (f"Prepare a concrete example of {skill} and its outcome." if hit else
+                  f"Review {skill} and try a small exercise or identify transferable experience.")
+        rows.append(dict(skill=skill, mentioned=bool(hit), overlap=skill in state["interests"],
+                         url=DOCS.get(skill), requirement=req.kind, job_quote=req.quote,
+                         evidence=hit.kind if hit else "no CV evidence",
+                         cv_quote=hit.quote if hit else "", action=action))
+    priority = {"required":0,"unspecified":1,"preferred":2}
+    return {"plan": sorted(rows, key=lambda r: (priority[r["requirement"]],r["mentioned"],
+                                               not r["overlap"]))}
 
 
 def recruiter(state):
@@ -79,7 +97,7 @@ def recruiter(state):
         # Only pass allowlisted terms to the model.
         prompt = ("Write one concrete recruiter question about a trade-off relevant to "
                   "these job skills, prioritizing shared professional topics. "
-                  "Return just the question. " + str(state["plan"][:4]))
+                  "Return just the question. " + str(cloud_payload(state["plan"], DOCS)[:4]))
         try:
             with httpx.Client(trust_env=False, timeout=45) as client:
                 response = client.post("http://127.0.0.1:11434/api/generate", json={
@@ -120,4 +138,22 @@ def home():
 @app.post("/prepare")
 def prepare(data: Inputs):
     result = workflow.invoke(data.model_dump())
-    return {key: result[key] for key in ("plan", "questions", "mode")}
+    return dict(plan=result["plan"], questions=result["questions"],
+                mode=f'CV · {result["experience_mode"]} / Job · {result["requirements_mode"]} / {result["mode"]}',
+                preview=cloud_payload(result["plan"], DOCS))
+
+
+@app.post("/coach")
+def cloud_coach(payload: list[dict], request: Request):
+    if request.headers.get("x-confirm-cloud") != "yes" or not 1 <= len(payload) <= len(DOCS):
+        raise HTTPException(400, "Review the cloud preview first.")
+    for row in payload:
+        if (set(row) != {"skill","requirement","evidence"}
+                or row.get("skill") not in list(DOCS)
+                or row.get("requirement") not in ("required","preferred","unspecified")
+                or row.get("evidence") not in ("no CV evidence","experience","project","mention")):
+            raise HTTPException(400, "Invalid coaching data.")
+    advice = coach(payload)
+    if not advice:
+        raise HTTPException(503, "Cloud coaching unavailable. Check OPENAI_API_KEY and model access.")
+    return advice

@@ -21,11 +21,17 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <section><div style="flex:1;min-width:220px"><label>Job description<input type="file" accept=".pdf,.docx" data-field="job"></label><textarea aria-label="job text" maxlength="40000" required rows="6" id="job" placeholder="Paste the role requirements"></textarea></div>
 <div style="flex:1;min-width:220px"><label>CV<input type="file" accept=".pdf,.docx" data-field="cv"></label><textarea aria-label="cv text" maxlength="40000" required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></div></section>
 <label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
+<p><label><input id="localAI" type="checkbox"> Analyze CV and job text with local Ollama</label></p>
 <p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
 <header><button id="submitBtn">Build practice plan →</button><button type="reset">Clear session</button></header>
 </form><p id="statusMsg" role="status"></p></article>
-<article id="results" hidden><h2>Topics to review</h2><small>Keyword matches only. Topic links open external documentation.</small>
-<ol id="topics"></ol><h2 id="counter"></h2><p id="question"></p>
+<article id="results" hidden><h2>Topics to review</h2><small>Check quotes and labels. Missing evidence does not imply a missing skill. Topic links open external documentation.</small>
+<ol id="topics"></ol>
+<details id="cloud"><summary>Optional OpenAI coaching · Preview shared data</summary>
+<p>Only these skill labels and categories accompany the coaching prompt. API charges may apply.</p>
+<pre id="preview" style="white-space:pre-wrap"></pre>
+<button id="sendCloud" type="button">Send these labels to OpenAI once</button>
+<p id="advice"></p></details><h2 id="counter"></h2><p id="question"></p>
 <textarea id="answer" placeholder="Practice your answer here. It stays in this tab." rows="4"></textarea>
 <button id="next">Next question →</button></article>
 <script>
@@ -79,20 +85,42 @@ function show(){
  next.textContent=i===questions.length-1?'Practice again':'Next question →';
 }
 next.onclick=()=>{i=(i+1)%questions.length;show()};
-setup.onreset=()=>{version++;busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+function clearCloud(){
+ cloud.open=false;preview.textContent=advice.textContent='';sendCloud.disabled=false;
+}
+sendCloud.onclick=async()=>{
+ const run=version;
+ sendCloud.disabled=true;advice.textContent='Preparing exercise…';
+ try{
+ const response=await fetch('/coach',{method:'POST',headers:{'Content-Type':'application/json','X-Confirm-Cloud':'yes'},body:preview.textContent});
+ const data=await response.json();if(run!==version)return;
+ advice.textContent=response.ok?data.exercise+' '+data.question:data.detail;
+ }catch{if(run===version)advice.textContent='Cloud unavailable.'}
+ finally{if(run===version)sendCloud.disabled=false}
+};
+setup.onreset=()=>{version++;clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();const run=++version;
  results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({job:job.value,cv:cv.value,profile:profile.value,ollama:model.checked})});
+ body:JSON.stringify({job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
  if(!response.ok)throw Error();
  const data=await response.json();if(run!==version)return;
+ clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
  topics.replaceChildren();
  for(const row of data.plan){
  const li=document.createElement('li'), a=document.createElement('a');
- a.href=row.url;a.rel='noreferrer';a.target='_blank';a.textContent=row.skill;
- li.append(a,row.mentioned?' · Mentioned in CV':' · No CV mention',row.overlap?' · Also in interviewer notes':'');topics.append(li);
+ a.textContent=row.skill;
+ if(row.url){a.href=row.url;a.rel='noreferrer';a.target='_blank'}
+ li.append(a,' · '+row.requirement+' · '+row.evidence,row.overlap?' · Interviewer overlap':'');
+ const task=document.createElement('div');task.textContent=row.action;li.append(task);
+ const details=document.createElement('details'), summary=document.createElement('summary');
+ summary.textContent='Review source text';details.append(summary);
+ for(const line of ['Job · '+row.job_quote,row.cv_quote?'CV · '+row.cv_quote:'']){
+  if(line){const p=document.createElement('p');p.textContent=line;details.append(p)}
+ }
+ li.append(details);topics.append(li);
  }
  if(!data.plan.length)topics.textContent='No supported job keywords found. Try Python, SQL or Docker.';
  questions=data.questions;i=0;show();statusMsg.textContent=data.mode;results.hidden=false;results.scrollIntoView();
