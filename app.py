@@ -10,6 +10,7 @@ from documents import router
 import webjobs
 import research
 import learning
+import interview
 from fastapi.responses import FileResponse
 from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, Field
@@ -142,6 +143,7 @@ app = FastAPI()
 app.include_router(router)
 app.include_router(webjobs.router)
 app.include_router(research.router)
+app.include_router(interview.router)
 
 
 @app.get("/")

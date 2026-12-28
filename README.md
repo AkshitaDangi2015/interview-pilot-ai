@@ -24,7 +24,7 @@ For optional coaching, configure OPENAI_API_KEY in the server environment before
 
 ## Privacy and scope
 
-Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Completed answers stay in this tab until reset or reload. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic source discovery and answer evaluation are future work.
+Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Completed answers stay in this tab until reset or reload. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic source discovery and end-of-round scoring are future work.
 
 ## Publishing
 
@@ -48,10 +48,16 @@ Add up to eight labeled interviewer or company sources. Paste professional notes
 
 Select Technical, System design or Behavioral. LangGraph processes reviewed sources locally in parallel with CV and role analysis. A separate persona step maps keyword mentions to reliability, evaluation, scale or impact. Source confidence is a heuristic (low for notes, medium for linked excerpts). It does not measure a person’s intentions or predict actual questions. Priority follows role requirements and CV evidence, then interviewer and company overlap. Related sources guide the scenario, follow-up and self-check. Without recognized themes you get general practice.
 
-Enter an answer and advance to save it in this tab. Changing context and rebuilding skips completed topics by skill, including when you change rounds. Blank answers can return. Restart for a fresh round. Clear session before switching candidates. Self-checks are prompts, not automated scoring.
+Submit an answer to save it in this tab. Changing context and rebuilding skips completed topics by skill, including when you change rounds. Blank answers can return. Restart for a fresh round. Clear session before switching candidates. Self-checks are prompts, not automated scoring.
 
 ## Plan a study session
 
 Choose 10–240 minutes before building or replanning. The learning step follows the strategy ranking and assigns at least ten minutes per selected topic. Each block specifies reading, an exercise and a spoken self-check. Remaining topics are listed for later. The times are study budgets, not measured course durations. Checkmarks are local to the current plan.
 
 By default the planner uses a curated documentation catalog and offline exercises. **Check site & find lessons** requests one catalog page and up to two candidate links on that same HTTPS host, using system proxy settings. The site can see the requested paths and connection IP. No candidate data or interviewer notes are submitted. Discovery ranks links by labels and paths, checks for readable HTML and skips redirects. Reachability does not certify accuracy. Unavailable pages leave the offline task intact. Topics outside the catalog use practice prompts.
+
+## Adaptive interview
+
+Submit an answer (up to 4,000 characters) to get a clarification, a deeper question or a topic change. Each topic allows two follow-ups. The browser sends the current exchange and earlier exchanges for this topic to the local FastAPI server. The server stores no transcript. Skip moves on without submitting a draft. Replanning restarts unfinished topics and preserves submitted exchanges in the transcript. Restart clears answers for another attempt.
+
+The default coach looks for detail, perspective-specific terms and measurement cues. It can miss relevant evidence or accept incorrect claims. It does not score competence. For semantic feedback, select the separate local Ollama checkbox. This shares the current topic conversation verbatim with the local model, including any personal details you typed. Model feedback can be wrong. Invalid or unavailable model replies fall back to offline cues. No answers go to cloud coaching.

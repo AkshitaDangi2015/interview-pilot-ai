@@ -51,8 +51,11 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <p id="advice"></p></details><h2>Practice perspectives</h2><small>These are practice hypotheses based on topic mentions. Confidence reflects the source type. Verify edited excerpts against the original.</small>
 <div id="angles"></div><h2 id="counter"></h2><div id="rationale"></div><h3 id="question"></h3>
 <details id="probe"><summary>Follow-up and self-check</summary><p id="followup"></p></details>
-<textarea id="answer" placeholder="Practice your answer here. It stays in this tab." rows="4"></textarea>
-<button id="next">Next question →</button>
+<p id="responseNote" role="status"></p>
+<label><input id="turnModel" type="checkbox"> Use local Ollama for answer feedback</label>
+<p><small>Answers go to your local server. Ollama also receives this topic’s conversation when selected. Offline cues cannot verify technical correctness.</small></p>
+<textarea id="answer" maxlength="4000" placeholder="Explain your decision, evidence and trade-offs." rows="4"></textarea>
+<button id="next">Submit answer →</button> <button id="skipTopic">Skip topic</button>
 <h3>Saved answers · this tab only</h3><div id="saved"></div>
 <button id="restart">Restart and clear answers</button></article>
 <script>
@@ -134,29 +137,59 @@ function cite(parent,item){
  label.textContent=item.label;
  p.append(label,' · ',item.quote);parent.append(p);
 }
+let exchanges=[], turnVersion=0;
+function lockTurn(value){
+ next.disabled=skipTopic.disabled=restart.disabled=answer.readOnly=value;
+}
+function resetTurn(){
+ turnVersion++;exchanges=[];lockTurn(false);
+ responseNote.textContent='';
+}
 function show(){
- const card=cards[i];
- const done=!card;
- answer.hidden=next.hidden=probe.hidden=done;
+ resetTurn();
+ const card=cards[i],done=!card;
+ answer.hidden=next.hidden=probe.hidden=skipTopic.hidden=done;
  rationale.replaceChildren();probe.open=false;
- counter.textContent=done?'Practice complete':'Question '+(i+1)+' of '+cards.length;
+ counter.textContent=done?'Practice complete':'Topic '+(i+1)+' of '+cards.length;
  question.textContent=done?'Review your answers below or start another round.':card.prompt;
  answer.value='';
  if(done)return;
  rationale.textContent=card.angle+' · '+card.reason;
  for(const ref of card.refs)cite(rationale,ref);
  followup.textContent=card.follow+' '+card.rubric;
- next.textContent=i===cards.length-1?'Finish round':'Next question →';
 }
-next.onclick=()=>{
- const card=cards[i];
- if(answer.value.trim()){
-  completed.set(card.id,card);
-  const entry=document.createElement('p');
-  entry.textContent=card.prompt+' — '+answer.value;
-  saved.append(entry);
- }
+function advance(){
+ if(exchanges.length)completed.set(cards[i].id,cards[i]);
  i++;show();
+}
+skipTopic.onclick=()=>{
+ if(!answer.value.trim()||confirm('Discard this draft and move on?'))advance();
+};
+next.onclick=async()=>{
+ const card=cards[i],run=++turnVersion;
+ const current={question:question.textContent,answer:answer.value.trim()};
+ if(!current.answer){responseNote.textContent='Enter an answer or skip this topic.';return}
+ lockTurn(true);responseNote.textContent='Reviewing your answer locally…';
+ try{
+  const res=await fetch('/interview/turn',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...current,history:exchanges,topic:card.id,angle:card.angle,local_model:turnModel.checked})});
+  if(!res.ok)throw Error();
+  const data=await res.json();if(run!==turnVersion)return;
+  exchanges.push(current);
+  const entry=document.createElement('div');entry.className='lesson';
+  const review=data.mode+' · '+data.action+' · '+data.feedback;
+  for(const text of [current.question,current.answer,review]){
+   const line=document.createElement('p');line.textContent=text;entry.append(line);
+  }
+  saved.append(entry);answer.value='';probe.open=false;
+  if(data.action==='advance')advance();
+  else{
+   counter.textContent='Topic '+(i+1)+' of '+cards.length+' · Follow-up '+exchanges.length+' of 2';
+   question.textContent=data.question;
+  }
+  responseNote.textContent=review;
+ }catch{if(run===turnVersion)responseNote.textContent='Review failed. Your draft is still here. Retry or skip.'}
+ finally{if(run===turnVersion)lockTurn(false)}
 };
 restart.onclick=()=>{completed.clear();saved.replaceChildren();cards=questions;i=0;show()};
 function renderStudy(study){
@@ -221,12 +254,12 @@ sendCloud.onclick=async()=>{
  }catch{if(run===version)advice.textContent='Cloud unavailable.'}
  finally{if(run===version)sendCloud.disabled=false}
 };
-setup.onreset=()=>{version++;document.getElementById("study").replaceChildren();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{version++;resetTurn();turnModel.checked=false;document.getElementById("study").replaceChildren();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();
  if(answer.value.trim()&&!confirm('Rebuilding clears the current draft. Completed answers stay in this tab. Continue?'))return;
  const run=++version;
- results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
+ resetTurn();results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({minutes:document.getElementById("minutes").valueAsNumber,sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
