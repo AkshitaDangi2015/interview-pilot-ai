@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {summarize}=require('./report.js');
+const {summarize}=require('../web/report.js');
 
 test('skips do not lower counts',()=>{
  const result=summarize([],['SQL']);

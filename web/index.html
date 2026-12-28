@@ -18,18 +18,43 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 #roundReport progress{display:block;width:100%;accent-color:#125c4c}
 #roundReport summary{padding:10px 0;cursor:pointer}
 #roundReport blockquote{margin:8px 0 16px;padding-left:12px;border-left:3px solid #679b8a}
+
+[hidden]{display:none!important}
+.documents{align-items:flex-start;margin:18px 0}
+.document{flex:1 1 270px;min-width:0;background:#f6f8f3;padding:16px;border:1px solid #d5dfd8;border-radius:12px}
+.document input{width:100%;margin:12px 0}
+.document input::file-selector-button{background:#e2eee5;color:#164e40;padding:9px;border:none;border-radius:6px;cursor:pointer}
+.document:has(output:not(:empty)) input{font-size:0}
+.document input::file-selector-button{font-size:14px}
+.document output{display:block;color:#12654b;font-size:14px;overflow-wrap:anywhere}
+.document summary{cursor:pointer;margin-top:8px;font-size:14px}
+.priority{margin-left:10px;font-size:13px;border-radius:6px;padding:4px 8px;background:#e8eee8}
+.High{background:#fce5cc;color:#793b08}.Medium{background:#e2eefb;color:#25496b}
+#topics li{padding:18px 0}#topics p{margin:8px 0;color:#446258;font-size:14px}
+#topics a{font-weight:bold;font-size:18px}
 </style>
 <header><b>◈ InterviewPilot</b><small>Local workspace · No email access</small></header>
 <h1>Prepare for your next interview</h1>
 <p>Find topics to review and practice one question at a time.</p>
 <article><form id="setup" autocomplete="off">
-<small>Paste text or import PDF / DOCX · 5 MiB maximum · Review the extracted text before analysis.</small>
+<small>Choose a PDF or DOCX (up to 5 MiB) or paste text for each document. One input per document is enough.</small>
 <p><label>Public job posting
 <input id="posting" style="padding:12px;width:min(100%,420px)" maxlength="4096" placeholder="https://company.example/jobs/123"></label>
 <button id="importJob" type="button">Import job</button><br>
 <small>Contacts the site only on import. Avoid private or signed links. You can also paste text below.</small></p>
-<section><div style="flex:1;min-width:220px"><label>Job description<input type="file" accept=".pdf,.docx" data-field="job"></label><textarea aria-label="job text" maxlength="40000" required rows="6" id="job" placeholder="Paste the role requirements"></textarea></div>
-<div style="flex:1;min-width:220px"><label>CV<input type="file" accept=".pdf,.docx" data-field="cv"></label><textarea aria-label="cv text" maxlength="40000" required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></div></section>
+<section class="documents"><div class="document">
+  <label for="jobFile"><b>Job description</b></label>
+  <input id="jobFile" type="file" accept=".pdf,.docx" data-field="job">
+  <output aria-live="polite"></output>
+  <details open><summary>Paste text</summary>
+  <textarea spellcheck="false" aria-label="Job description text" maxlength="40000" rows="5" id="job" placeholder="Paste Job description here if you are not uploading a file"></textarea>
+  </details></div><div class="document">
+  <label for="cvFile"><b>CV</b></label>
+  <input id="cvFile" type="file" accept=".pdf,.docx" data-field="cv">
+  <output aria-live="polite"></output>
+  <details open><summary>Paste text</summary>
+  <textarea spellcheck="false" aria-label="CV text" maxlength="40000" rows="5" id="cv" placeholder="Paste CV here if you are not uploading a file"></textarea>
+  </details></div></section>
 <label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
 <details open><summary>Professional context · optional</summary>
 <p><small>Add public bios, articles or company pages. Import contacts only the supplied site. Check the source and remove unrelated material before building your plan.</small></p>
@@ -37,17 +62,17 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <button type="button" id="addPerson">+ Interviewer</button>
 <button type="button" id="addCompany">+ Company source</button>
 </details>
-<p><label>Study time in minutes <input id="minutes" type="number" min="10" max="240" required value="60"></label></p>
+<p><label><input id="includeSchedule" type="checkbox"> Include a timed study plan</label> <label hidden>Minutes <input id="minutes" disabled type="number" min="10" max="240" required value="60"></label></p>
 <p>Practice round <select id="roundType"><option>Technical</option><option>System design</option><option>Behavioral</option></select></p>
 <p><label><input id="localAI" type="checkbox"> Analyze CV and job text with local Ollama</label></p>
 <p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
-<header><button id="submitBtn">Build practice plan →</button><button type="reset">Clear session</button></header>
+<header><button id="submitBtn">Analyze topics →</button><button type="reset">Clear session</button></header>
 </form><p id="statusMsg" role="status"></p></article>
-<article id="results" hidden><h2>Topics to review</h2><small>Check quotes and labels. Missing evidence does not imply a missing skill. Topic links open external documentation.</small>
+<article id="results" hidden><h2>Interview topics by priority</h2><small>Check quotes and labels. Missing evidence does not imply a missing skill. Topic links open external documentation.</small>
 <ol id="topics"></ol>
-<h2>Study session</h2>
+<div id="schedule" hidden><h2>Study session</h2>
 <small>Time estimates cover selected material. Checking lessons contacts the listed site and up to two pages there. No documents are sent. Replanning resets study checkmarks.</small>
-<div id="study"></div>
+<div id="study"></div></div>
 <details id="cloud"><summary>Optional OpenAI coaching · Preview shared data</summary>
 <p>Only these skill labels and categories accompany the coaching prompt. API charges may apply.</p>
 <pre id="preview" style="white-space:pre-wrap"></pre>
@@ -63,7 +88,7 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <div id="roundReport" hidden></div><h3>Saved answers · this tab only</h3><div id="saved"></div>
 <button id="restart">Restart and clear answers</button></article>
 <script src="/report.js"></script>
-<script>
+<script src="/controls.js"></script><script>
 let questions=[], i=0, version=0;
 const uploads = document.querySelectorAll('[data-field]');
 const postingField=document.getElementById('posting');
@@ -80,7 +105,7 @@ importButton.onclick=async()=>{
   const data=await response.json();
   if(run!==version)return;
   if(!response.ok){statusMsg.textContent=data.detail;return}
-  job.value=data.text;results.hidden=true;
+  job.value=data.text;documentState(job);results.hidden=true;
   statusMsg.textContent='Review the imported text and remove unrelated page content.';
  }catch{if(run===version)statusMsg.textContent='Import failed. Paste the description instead.'}
  finally{if(run===version){busy(false);job.readOnly=false}}
@@ -92,10 +117,10 @@ function busy(value){
 }
 for(const input of uploads) input.onchange=async()=>{
  const file=input.files[0], field=document.getElementById(input.dataset.field);
- input.value='';
+
  if(!file)return;
- if(file.size>5*1024*1024){statusMsg.textContent='Choose a file up to 5 MiB.';return}
- if(field.value && !confirm('Replace the current text after a successful import?'))return;
+ if(file.size>5*1024*1024){input.value='';statusMsg.textContent='Choose a file up to 5 MiB.';return}
+ if(field.value && !confirm('Replace the current text after a successful import?')){input.value='';return}
  const run=++version;
  busy(true);field.readOnly=true;statusMsg.textContent='Reading document locally…';
  try{
@@ -104,8 +129,9 @@ for(const input of uploads) input.onchange=async()=>{
   if(run!==version)return;
   if(!response.ok){statusMsg.textContent=data.detail;return}
   field.value=data.text;results.hidden=true;
-  statusMsg.textContent='Imported. Check the text before building your plan.';
- }catch{if(run===version)statusMsg.textContent='Import failed. Paste the text instead.'}
+  documentState(field,file.name);
+  statusMsg.textContent='Document ready. No additional text needed.';
+ }catch{if(run===version){input.value='';statusMsg.textContent=file.name+' could not be read. Use a text-based PDF or DOCX, or paste the text.'}}
  finally{if(run===version){busy(false);field.readOnly=false}}
 };
 const sourcesBox=document.getElementById('sources');
@@ -317,24 +343,25 @@ sendCloud.onclick=async()=>{
  }catch{if(run===version)advice.textContent='Cloud unavailable.'}
  finally{if(run===version)sendCloud.disabled=false}
 };
-setup.onreset=()=>{version++;resetTurn();turnModel.checked=false;document.getElementById("study").replaceChildren();clearReport();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{resetDocuments();version++;resetTurn();turnModel.checked=false;document.getElementById("study").replaceChildren();clearReport();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Analyze topics →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();
+ if(!validateDocuments())return;
  if(answer.value.trim()&&!confirm('Rebuilding clears the current draft. Completed answers stay in this tab. Continue?'))return;
  const run=++version;
  resetTurn();results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({minutes:document.getElementById("minutes").valueAsNumber,sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
+ body:JSON.stringify({minutes:studyMinutes(),sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
  if(!response.ok)throw Error();
  const data=await response.json();if(run!==version)return;
- renderStudy(data.study);clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
+ displayStudy(data.study);clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
  topics.replaceChildren();
  for(const row of data.plan){
  const li=document.createElement('li'), a=document.createElement('a');
  a.textContent=row.skill;
  if(row.url){a.href=row.url;a.rel='noreferrer';a.target='_blank'}
- li.append(a,' · '+row.requirement+' · '+row.evidence,row.overlap?' · Interviewer overlap':'');
+ describePriority(li,a,row);
  const task=document.createElement('div');task.textContent=row.action;li.append(task);
  const details=document.createElement('details'), summary=document.createElement('summary');
  summary.textContent='Review source text';details.append(summary);

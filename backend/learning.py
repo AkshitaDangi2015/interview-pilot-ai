@@ -45,6 +45,8 @@ EXERCISES = {
 
 def schedule(state):
     minutes = state["minutes"]
+    if minutes is None:
+        return {"study": None}
     rows = state["plan"]
     cards = {card["id"]: card for card in state["cards"]}
     # Reserve at least ten minutes per topic. Leave overflow topics visible.

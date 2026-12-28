@@ -7,8 +7,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, HttpUrl
 
-import webjobs
-from analysis_agents import contains
+from backend import webjobs
+from backend.analysis_agents import contains
 
 router = APIRouter()
 Round = Literal["Technical", "System design", "Behavioral"]

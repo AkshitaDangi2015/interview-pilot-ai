@@ -2,8 +2,8 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
-from test_app import client
-from webjobs import extract, fetch, LIMIT
+from tests.test_app import client
+from backend.webjobs import extract, fetch, LIMIT
 
 
 class WebJobs(unittest.TestCase):
@@ -12,7 +12,7 @@ class WebJobs(unittest.TestCase):
         {"@graph":[{"@type":"JobPosting","title":"Analyst",
         "description":"<b>SQL</b>", "baseSalary":{"currency":"USD","value":75000}}]}
         </script>'''
-        with patch("webjobs.fetch", return_value=html):
+        with patch("backend.webjobs.fetch", return_value=html):
             response = client.post("/job-url", json={"url":"https://example.org"},
                                    headers={"x-job-import":"1"})
         self.assertIn("USD 75000", response.json()["text"])
@@ -23,15 +23,15 @@ class WebJobs(unittest.TestCase):
         self.assertEqual(extract(f"<nav>Home</nav><main>{role}<script>bad</script></main>"), role.strip())
 
     def test_blocked(self):
-        with patch("webjobs.httpx.Client") as outbound:
+        with patch("backend.webjobs.httpx.Client") as outbound:
             for url in ["https://127.0.0.1", "https://169.254.169.254", "https://10.2.3.4",
                         "http://example.org", "https://user:pass@example.org", "https://example.org:8080"]:
                 with self.assertRaises(HTTPException):
                     fetch(url)
             outbound.assert_not_called()
 
-    @patch("webjobs.socket.getaddrinfo", return_value=[(0,0,0,0,("93.184.216.34",443))])
-    @patch("webjobs.httpx.Client")
+    @patch("backend.webjobs.socket.getaddrinfo", return_value=[(0,0,0,0,("93.184.216.34",443))])
+    @patch("backend.webjobs.httpx.Client")
     def test_transport(self, http, dns):
         stream = http.return_value.__enter__.return_value.stream
         reply = stream.return_value.__enter__.return_value

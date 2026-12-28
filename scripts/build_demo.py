@@ -3,10 +3,10 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
-from app import Inputs, prepare
-from interview import Turn, respond
+from backend.api import Inputs, prepare
+from backend.interview import Turn, respond
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "demo"
 CASES = [
     ("Data analyst", "Mira", "Built Python dashboards for a transit project.",
@@ -57,4 +57,4 @@ def scenario(role, name, cv, job, profile, cue, context):
 if __name__ == "__main__":
     data = [scenario(*case) for case in CASES]
     (OUT / "cases.js").write_text("const cases = " + json.dumps(data, indent=2) + ";\n")
-    copyfile(ROOT / "report.js", OUT / "report.js")
+    copyfile(ROOT / "web" / "report.js", OUT / "report.js")

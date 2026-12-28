@@ -4,3 +4,8 @@ __pycache__/
 private/
 *.pdf
 *.docx
+.pytest_cache/
+.coverage
+node_modules/
+interview-report*.txt
+.DS_Store

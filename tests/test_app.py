@@ -8,7 +8,7 @@ client = TestClient(app)
 
 class Tests(unittest.TestCase):
     def test_private(self):
-        with patch("app.httpx.Client.post", side_effect=AssertionError):
+        with patch("backend.api.httpx.Client.post", side_effect=AssertionError):
             data = client.request("POST", "/prepare", json={
                 "cv":"private@example.org Python","job":"Python SQL Docker",
                 "profile":"Docker"}).json()
@@ -21,7 +21,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(client.post("/prepare", json={"cv":"a","job":"b"}).json()["plan"], [])
 
     def test_model(self):
-        with patch("app.httpx.Client.post") as post:
+        with patch("backend.api.httpx.Client.post") as post:
             post.return_value.raise_for_status.return_value.json.return_value = {"response":"Why SQL?"}
             result = client.request("POST","/prepare",json={"cv":"secret","job":"SQL","ollama":True})
             self.assertNotIn("secret", str(post.call_args))
@@ -37,7 +37,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(plan[1]["cv_quote"], "Built Python API")
 
     def test_grounding(self):
-        from analysis_agents import analyze
+        from backend.analysis_agents import analyze
         with patch("httpx.Client.post") as post:
             post.return_value.raise_for_status.return_value.json.return_value = {
                 "response": '{"items":[{"skill":"Go","quote":"Built Go API","kind":"project"},'
@@ -51,7 +51,7 @@ class Tests(unittest.TestCase):
         preview = client.post("/prepare",json={"cv":"Confidential Python","job":"SQL",
                                              "profile":"Sensitive SQL"}).json()["preview"]
         headers = {"x-confirm-cloud":"yes"}
-        with patch("app.coach") as coach:
+        with patch("backend.api.coach") as coach:
             self.assertEqual(client.post("/coach",json=preview).status_code,400)
             self.assertEqual(client.post("/coach",json=[dict(preview[0],quote="secret")],
                                          headers=headers).status_code,400)

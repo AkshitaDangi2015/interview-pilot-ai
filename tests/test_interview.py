@@ -1,6 +1,6 @@
 from unittest import TestCase
 from unittest.mock import patch
-from test_app import client
+from tests.test_app import client
 
 
 class Interview(TestCase):

@@ -5,8 +5,8 @@ from zipfile import ZipFile
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject as N
 
-from documents import LIMIT, WORD
-from test_app import client
+from backend.documents import LIMIT, WORD
+from tests.test_app import client
 
 
 def pdf(text=False, locked=False):

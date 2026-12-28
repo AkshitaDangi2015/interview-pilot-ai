@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from test_app import client
+from tests.test_app import client
 
 
 class Research(unittest.TestCase):
@@ -16,7 +16,7 @@ class Research(unittest.TestCase):
         self.assertEqual(self.plan()["cards"][0]["angle"],"General")
 
     def test_company_panel_and_round(self):
-        with patch("webjobs.fetch", side_effect=AssertionError):
+        with patch("backend.webjobs.fetch", side_effect=AssertionError):
             data = self.plan(round_type="System design", sources=[
                 dict(group="Interviewer",label="Lead",text="Python leadership"),
                 dict(group="Company",label="Blog",url="https://example.org/post",text="SQL latency")])
@@ -27,7 +27,7 @@ class Research(unittest.TestCase):
         self.assertNotIn("latency",str(data["preview"]))
 
     def test_explicit_import(self):
-        with patch("webjobs.fetch",return_value=b"<main>Our engineering team maintains a distributed service.<script>hidden</script></main>") as fetch:
+        with patch("backend.webjobs.fetch",return_value=b"<main>Our engineering team maintains a distributed service.<script>hidden</script></main>") as fetch:
             body={"url":"https://example.org/blog"}
             self.assertEqual(client.post("/research",json=body).status_code,400)
             fetch.assert_not_called()

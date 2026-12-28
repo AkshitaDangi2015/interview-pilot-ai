@@ -7,7 +7,7 @@ import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from research import ANGLES
+from backend.research import ANGLES
 
 router = APIRouter()
 
