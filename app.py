@@ -180,3 +180,8 @@ def lessons(skill: str, request: Request):
     if request.headers.get("x-check-lessons") != "1":
         raise HTTPException(400, "Choose a topic to check online.")
     return learning.discover(skill, DOCS)
+
+
+@app.get("/report.js")
+def report_script():
+    return FileResponse(Path(__file__).with_name("report.js"), media_type="text/javascript")

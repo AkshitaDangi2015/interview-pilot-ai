@@ -24,7 +24,7 @@ For optional coaching, configure OPENAI_API_KEY in the server environment before
 
 ## Privacy and scope
 
-Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Completed answers stay in this tab until reset or reload. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic source discovery and end-of-round scoring are future work.
+Use on a trusted local machine only. Raw text goes to the local FastAPI process without database storage. Completed answers stay in this tab until reset or reload. Clear session resets the form. External documentation opens only on click. Keep real inputs outside Git. Automatic source discovery remains future work.
 
 ## Publishing
 
@@ -61,3 +61,11 @@ By default the planner uses a curated documentation catalog and offline exercise
 Submit an answer (up to 4,000 characters) to get a clarification, a deeper question or a topic change. Each topic allows two follow-ups. The browser sends the current exchange and earlier exchanges for this topic to the local FastAPI server. The server stores no transcript. Skip moves on without submitting a draft. Replanning restarts unfinished topics and preserves submitted exchanges in the transcript. Restart clears answers for another attempt.
 
 The default coach looks for detail, perspective-specific terms and measurement cues. It can miss relevant evidence or accept incorrect claims. It does not score competence. For semantic feedback, select the separate local Ollama checkbox. This shares the current topic conversation verbatim with the local model, including any personal details you typed. Model feedback can be wrong. Invalid or unavailable model replies fall back to offline cues. No answers go to cloud coaching.
+
+## Interview report
+
+Finish or skip the remaining topics to see a browser-only report. It groups answers by topic across replans and counts each topic once per cue. Expand a topic to inspect the answer links, excerpts and drills. The next session prioritizes up to three topics with the most missing cues and includes the professional perspective from the question.
+
+Rules detect rationale phrases, short sentence sequences and evidence language. Counts can miss good answers or include unsupported claims. They do not measure technical correctness, hiring readiness or spoken delivery. Unanswered topics are excluded from the counts. Restart or clear the session to remove the report. An optional text download contains answer excerpts and remains on your device after reset. Keep it private.
+
+Run the additional report tests with Node 20 or later using `node --test report.test.cjs`.

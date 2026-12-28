@@ -14,6 +14,10 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 .lesson button:disabled{opacity:.6}
 .lesson p{margin:10px 0}
 #minutes{width:90px;padding:9px;font:inherit;border:1px solid #cad6cf;border-radius:8px}
+#roundReport{background:#edf4ed;padding:20px;border-radius:16px;margin-top:22px;overflow-wrap:anywhere}
+#roundReport progress{display:block;width:100%;accent-color:#125c4c}
+#roundReport summary{padding:10px 0;cursor:pointer}
+#roundReport blockquote{margin:8px 0 16px;padding-left:12px;border-left:3px solid #679b8a}
 </style>
 <header><b>◈ InterviewPilot</b><small>Local workspace · No email access</small></header>
 <h1>Prepare for your next interview</h1>
@@ -56,8 +60,9 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <p><small>Answers go to your local server. Ollama also receives this topic’s conversation when selected. Offline cues cannot verify technical correctness.</small></p>
 <textarea id="answer" maxlength="4000" placeholder="Explain your decision, evidence and trade-offs." rows="4"></textarea>
 <button id="next">Submit answer →</button> <button id="skipTopic">Skip topic</button>
-<h3>Saved answers · this tab only</h3><div id="saved"></div>
+<div id="roundReport" hidden></div><h3>Saved answers · this tab only</h3><div id="saved"></div>
 <button id="restart">Restart and clear answers</button></article>
+<script src="/report.js"></script>
 <script>
 let questions=[], i=0, version=0;
 const uploads = document.querySelectorAll('[data-field]');
@@ -137,6 +142,59 @@ function cite(parent,item){
  label.textContent=item.label;
  p.append(label,' · ',item.quote);parent.append(p);
 }
+const transcript=[], skipped=new Set();
+const reportPanel=document.getElementById('roundReport');
+function clearReport(){
+ transcript.length=0;skipped.clear();reportPanel.replaceChildren();reportPanel.hidden=true;
+}
+function renderReport(){
+ const {topics:rows,counts,priorities,skipped:passed}=summarize(transcript,skipped);
+ reportPanel.replaceChildren();reportPanel.hidden=false;
+ function add(tag,text,parent=reportPanel){
+  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+ }
+ add('h2','Interview report');
+ add('p',rows.length+' topics answered · '+transcript.length+' responses · '+passed.length+' skipped');
+ if(passed.length)add('p','Unanswered topics · '+passed.join(', '));
+ if(!rows.length){
+  add('p','Submit an answer to get feedback. Skipped topics are excluded from the review.');
+  return;
+ }
+ add('small','Local text patterns across all submitted answers, including earlier plans. Counts show topics with a cue. They cannot establish accuracy or interview readiness.');
+ for(const [i,d] of dimensions.entries()){
+  const label=add('p',d.name+' · '+counts[i]+' of '+rows.length);
+  const bar=add('progress','',label);bar.max=rows.length;bar.value=counts[i];
+  bar.setAttribute('aria-label',d.name);
+  add('small','Checked for '+d.cue+'.',label);
+ }
+ add('h3','Next practice session');
+ for(const row of priorities){
+  add('p',row.id+' · '+row.missing[0].drill+' '+row.last.rubric);
+ }
+ if(!priorities.length)add('p','All three cues appeared for each answered topic. Try a harder follow-up on '+rows[0].id+'. '+rows[0].last.follow);
+ if(passed.length)add('p','Start the next round with '+passed[0]+'.');
+ add('h3','Strengths and gaps by topic');
+ for(const row of rows){
+  const box=add('details','');
+  add('summary',row.id+' · '+(3-row.missing.length)+' of 3 cues',box);
+  for(const [i,d] of dimensions.entries()){
+   const hit=row.checks[i];
+   if(hit){
+    const link=add('a',d.name+' · Review answer '+hit.number,box);
+    link.href='#response-'+hit.number;
+    add('blockquote',hit.answer.slice(0,220)+(hit.answer.length>220?'…':''),box);
+   }else add('p',d.name+' · No matching cue. '+d.drill,box);
+  }
+ }
+ const download=add('button','Download report with excerpts (.txt)');
+ download.onclick=()=>{
+  const text=[...reportPanel.children].filter(n=>n!==download).map(n=>
+    n.tagName==='DETAILS'?[...n.children].map(c=>c.textContent).join('\n'):n.innerText).join('\n\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download='interview-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ };
+}
 let exchanges=[], turnVersion=0;
 function lockTurn(value){
  next.disabled=skipTopic.disabled=restart.disabled=answer.readOnly=value;
@@ -153,13 +211,15 @@ function show(){
  counter.textContent=done?'Practice complete':'Topic '+(i+1)+' of '+cards.length;
  question.textContent=done?'Review your answers below or start another round.':card.prompt;
  answer.value='';
- if(done)return;
+ if(done){renderReport();return;}
+ reportPanel.hidden=true;
  rationale.textContent=card.angle+' · '+card.reason;
  for(const ref of card.refs)cite(rationale,ref);
  followup.textContent=card.follow+' '+card.rubric;
 }
 function advance(){
  if(exchanges.length)completed.set(cards[i].id,cards[i]);
+ else skipped.add(cards[i].id);
  i++;show();
 }
 skipTopic.onclick=()=>{
@@ -181,6 +241,9 @@ next.onclick=async()=>{
   for(const text of [current.question,current.answer,review]){
    const line=document.createElement('p');line.textContent=text;entry.append(line);
   }
+  const number=transcript.length+1;
+  transcript.push({number,id:card.id,answer:current.answer,rubric:card.rubric,follow:card.follow});
+  entry.id='response-'+number;
   saved.append(entry);answer.value='';probe.open=false;
   if(data.action==='advance')advance();
   else{
@@ -191,7 +254,7 @@ next.onclick=async()=>{
  }catch{if(run===turnVersion)responseNote.textContent='Review failed. Your draft is still here. Retry or skip.'}
  finally{if(run===turnVersion)lockTurn(false)}
 };
-restart.onclick=()=>{completed.clear();saved.replaceChildren();cards=questions;i=0;show()};
+restart.onclick=()=>{clearReport();completed.clear();saved.replaceChildren();cards=questions;i=0;show()};
 function renderStudy(study){
  const panel=document.getElementById('study');
  panel.replaceChildren();
@@ -254,7 +317,7 @@ sendCloud.onclick=async()=>{
  }catch{if(run===version)advice.textContent='Cloud unavailable.'}
  finally{if(run===version)sendCloud.disabled=false}
 };
-setup.onreset=()=>{version++;resetTurn();turnModel.checked=false;document.getElementById("study").replaceChildren();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{version++;resetTurn();turnModel.checked=false;document.getElementById("study").replaceChildren();clearReport();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();
  if(answer.value.trim()&&!confirm('Rebuilding clears the current draft. Completed answers stay in this tab. Continue?'))return;
