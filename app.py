@@ -9,6 +9,7 @@ from analysis_agents import analyze, cloud_payload, coach, Finding
 from documents import router
 import webjobs
 import research
+import learning
 from fastapi.responses import FileResponse
 from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, Field
@@ -33,6 +34,7 @@ DOCS = {
 
 
 class Inputs(BaseModel):
+    minutes: int = Field(default=60, ge=10, le=240, strict=True)
     cv: str = Field(min_length=1, max_length=40000)
     job: str = Field(min_length=1, max_length=40000)
     sources: list[research.Source] = Field(default_factory=list, max_length=8)
@@ -43,6 +45,8 @@ class Inputs(BaseModel):
 
 
 class State(TypedDict, total=False):
+    minutes: int
+    study: dict
     cv: str
     job: str
     profile: str
@@ -129,7 +133,9 @@ graph.add_node("persona", research.persona)
 graph.add_edge(["people_research","organizations_research"], "persona")
 graph.add_node("strategy", research.strategy)
 graph.add_edge(["compare","persona"], "strategy")
-graph.add_edge("strategy", "recruiter")
+graph.add_node("learning", learning.schedule)
+graph.add_edge("strategy", "learning")
+graph.add_edge("learning", "recruiter")
 graph.add_edge("recruiter", END)
 workflow = graph.compile()
 app = FastAPI()
@@ -146,7 +152,7 @@ def home():
 @app.post("/prepare")
 def prepare(data: Inputs):
     result = workflow.invoke(data.model_dump())
-    return dict(cards=result["cards"], perspectives=result["perspectives"], plan=result["plan"], questions=result["questions"],
+    return dict(study=result["study"], cards=result["cards"], perspectives=result["perspectives"], plan=result["plan"], questions=result["questions"],
                 mode=f'CV · {result["experience_mode"]} / Job · {result["requirements_mode"]} / {result["mode"]}',
                 preview=cloud_payload(result["plan"], DOCS))
 
@@ -165,3 +171,10 @@ def cloud_coach(payload: list[dict], request: Request):
     if not advice:
         raise HTTPException(503, "Cloud coaching unavailable. Check OPENAI_API_KEY and model access.")
     return advice
+
+
+@app.post("/lessons/{skill}")
+def lessons(skill: str, request: Request):
+    if request.headers.get("x-check-lessons") != "1":
+        raise HTTPException(400, "Choose a topic to check online.")
+    return learning.discover(skill, DOCS)

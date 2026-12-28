@@ -49,3 +49,9 @@ Add up to eight labeled interviewer or company sources. Paste professional notes
 Select Technical, System design or Behavioral. LangGraph processes reviewed sources locally in parallel with CV and role analysis. A separate persona step maps keyword mentions to reliability, evaluation, scale or impact. Source confidence is a heuristic (low for notes, medium for linked excerpts). It does not measure a person’s intentions or predict actual questions. Priority follows role requirements and CV evidence, then interviewer and company overlap. Related sources guide the scenario, follow-up and self-check. Without recognized themes you get general practice.
 
 Enter an answer and advance to save it in this tab. Changing context and rebuilding skips completed topics by skill, including when you change rounds. Blank answers can return. Restart for a fresh round. Clear session before switching candidates. Self-checks are prompts, not automated scoring.
+
+## Plan a study session
+
+Choose 10–240 minutes before building or replanning. The learning step follows the strategy ranking and assigns at least ten minutes per selected topic. Each block specifies reading, an exercise and a spoken self-check. Remaining topics are listed for later. The times are study budgets, not measured course durations. Checkmarks are local to the current plan.
+
+By default the planner uses a curated documentation catalog and offline exercises. **Check site & find lessons** requests one catalog page and up to two candidate links on that same HTTPS host, using system proxy settings. The site can see the requested paths and connection IP. No candidate data or interviewer notes are submitted. Discovery ranks links by labels and paths, checks for readable HTML and skips redirects. Reachability does not certify accuracy. Unavailable pages leave the offline task intact. Topics outside the catalog use practice prompts.

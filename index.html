@@ -8,6 +8,12 @@ article{background:white;padding:24px;border:1px solid #daded6;border-radius:18p
 label{flex:1;min-width:220px}textarea{display:block;width:100%;margin:8px 0 18px;padding:12px;background:#fafbf8;border:1px solid #cad6cf;border-radius:10px;font:inherit}
 button{color:white;background:#125c4c;border:none;padding:11px 20px;border-radius:30px;font:inherit;cursor:pointer}
 a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #eee}
+.lesson{padding:18px;background:#f3f6f1;margin:14px 0;border-radius:12px}
+.lesson label{display:block;font-weight:650;font-size:18px}
+.lesson button{font-size:14px;padding:8px 14px}
+.lesson button:disabled{opacity:.6}
+.lesson p{margin:10px 0}
+#minutes{width:90px;padding:9px;font:inherit;border:1px solid #cad6cf;border-radius:8px}
 </style>
 <header><b>◈ InterviewPilot</b><small>Local workspace · No email access</small></header>
 <h1>Prepare for your next interview</h1>
@@ -27,6 +33,7 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 <button type="button" id="addPerson">+ Interviewer</button>
 <button type="button" id="addCompany">+ Company source</button>
 </details>
+<p><label>Study time in minutes <input id="minutes" type="number" min="10" max="240" required value="60"></label></p>
 <p>Practice round <select id="roundType"><option>Technical</option><option>System design</option><option>Behavioral</option></select></p>
 <p><label><input id="localAI" type="checkbox"> Analyze CV and job text with local Ollama</label></p>
 <p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
@@ -34,6 +41,9 @@ a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #e
 </form><p id="statusMsg" role="status"></p></article>
 <article id="results" hidden><h2>Topics to review</h2><small>Check quotes and labels. Missing evidence does not imply a missing skill. Topic links open external documentation.</small>
 <ol id="topics"></ol>
+<h2>Study session</h2>
+<small>Time estimates cover selected material. Checking lessons contacts the listed site and up to two pages there. No documents are sent. Replanning resets study checkmarks.</small>
+<div id="study"></div>
 <details id="cloud"><summary>Optional OpenAI coaching · Preview shared data</summary>
 <p>Only these skill labels and categories accompany the coaching prompt. API charges may apply.</p>
 <pre id="preview" style="white-space:pre-wrap"></pre>
@@ -149,6 +159,55 @@ next.onclick=()=>{
  i++;show();
 };
 restart.onclick=()=>{completed.clear();saved.replaceChildren();cards=questions;i=0;show()};
+function renderStudy(study){
+ const panel=document.getElementById('study');
+ panel.replaceChildren();
+ const total=study.blocks.reduce((n,b)=>n+b.minutes,0);
+ const progress=document.createElement('p');
+ const finished=new Set();
+ function update(){
+  const done=[...finished].reduce((sum,b)=>sum+b.minutes,0);
+  progress.textContent=done+' of '+total+' planned minutes complete';
+ }
+ update();panel.append(progress);
+ function link(title,url){
+  const a=document.createElement('a');a.textContent=title;a.href=url;
+  a.target='_blank';a.rel='noreferrer';return a;
+ }
+ for(const b of study.blocks){
+  const block=document.createElement('div');
+  block.className='lesson';
+  const label=document.createElement('label'),check=document.createElement('input');
+  check.type='checkbox';
+  check.onchange=()=>{if(check.checked)finished.add(b);else finished.delete(b);update()};
+  label.append(check,' '+b.topic+' · '+b.minutes+' min');
+  const why=document.createElement('small');why.textContent=b.reason;
+  block.append(label,why);
+  if(b.url){
+   const read=document.createElement('p');
+   read.append(b.reading+' min · Review ',link(new URL(b.url).hostname,b.url));
+   const find=document.createElement('button'),status=document.createElement('div');
+   find.type='button';find.textContent='Check site & find lessons';
+   find.onclick=async()=>{
+    find.disabled=true;status.textContent='Checking documentation…';
+    try{
+     const res=await fetch('/lessons/'+encodeURIComponent(b.topic),{method:'POST',headers:{'X-Check-Lessons':'1'}});
+     if(!res.ok)throw Error();
+     const data=await res.json();
+     status.textContent=data.available?'Documentation reachable. '+(data.lessons.length?'':'No extra lessons verified.'):'Could not verify this site. Continue with the exercise below.';
+     for(const lesson of data.lessons)status.append(document.createElement('br'),link(lesson.title,lesson.url));
+    }catch{status.textContent='Check unavailable. Continue offline.'}
+    finally{find.disabled=false}
+   };
+   block.append(read,find,status);
+  }
+  const task=document.createElement('p'),review=document.createElement('p');
+  task.textContent=(b.minutes-b.reading-b.rehearsal)+' min · '+b.exercise;
+  review.textContent=b.rehearsal+' min · '+b.review+' '+b.rubric;
+  block.append(task,review);panel.append(block);
+ }
+ if(study.deferred.length)panel.append('For a later session · '+study.deferred.join(', '));
+}
 function clearCloud(){
  cloud.open=false;preview.textContent=advice.textContent='';sendCloud.disabled=false;
 }
@@ -162,7 +221,7 @@ sendCloud.onclick=async()=>{
  }catch{if(run===version)advice.textContent='Cloud unavailable.'}
  finally{if(run===version)sendCloud.disabled=false}
 };
-setup.onreset=()=>{version++;completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onreset=()=>{version++;document.getElementById("study").replaceChildren();completed.clear();cards=[];sourcesBox.replaceChildren();saved.replaceChildren();angles.replaceChildren();rationale.replaceChildren();followup.textContent="";clearCloud();busy(false);cv.readOnly=job.readOnly=false;results.hidden=true;questions=[];submitBtn.textContent="Build practice plan →";topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
 setup.onsubmit=async e=>{
  e.preventDefault();
  if(answer.value.trim()&&!confirm('Rebuilding clears the current draft. Completed answers stay in this tab. Continue?'))return;
@@ -170,10 +229,10 @@ setup.onsubmit=async e=>{
  results.hidden=true;busy(true);statusMsg.textContent='Preparing questions…';
  try{
  const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
+ body:JSON.stringify({minutes:document.getElementById("minutes").valueAsNumber,sources:Array.from(sourcesBox.children,b=>b.record()).filter(s=>s.text.trim()),round_type:roundType.value,job:job.value,cv:cv.value,profile:profile.value,local_analysis:localAI.checked,ollama:model.checked})});
  if(!response.ok)throw Error();
  const data=await response.json();if(run!==version)return;
- clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
+ renderStudy(data.study);clearCloud();cloud.hidden=!data.preview.length;preview.textContent=JSON.stringify(data.preview,null,2);
  topics.replaceChildren();
  for(const row of data.plan){
  const li=document.createElement('li'), a=document.createElement('a');
