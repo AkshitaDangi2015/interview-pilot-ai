@@ -69,3 +69,11 @@ Finish or skip the remaining topics to see a browser-only report. It groups answ
 Rules detect rationale phrases, short sentence sequences and evidence language. Counts can miss good answers or include unsupported claims. They do not measure technical correctness, hiring readiness or spoken delivery. Unanswered topics are excluded from the counts. Restart or clear the session to remove the report. An optional text download contains answer excerpts and remains on your device after reset. Keep it private.
 
 Run the additional report tests with Node 20 or later using `node --test report.test.cjs`.
+
+## Public sample deployment
+
+[Try InterviewPilot on Hugging Face Spaces](https://huggingface.co/spaces/Krishna5T/interview-pilot-ai). The static demo uses fictional scenarios only. The private FastAPI service, upload forms and free-text answers are excluded. Choices stay in memory. The hosting platform receives normal site traffic. Documentation links open external sites.
+
+Run `python build_demo.py` from the project environment to regenerate the sample branches and copy the report rules. Preview with `python -m http.server 8080 --bind 127.0.0.1 --directory demo`. Review the five files in demo before publishing. Never add real data to the fixtures.
+
+To publish a public static Space from an authorized account, install huggingface_hub separately, run `hf auth login`, confirm the account using `hf auth whoami`, then run `python deploy_demo.py`. This creates or updates interview-pilot-ai under that account. Deployment is manual. To roll back, restore a known good demo folder and repeat publication.
