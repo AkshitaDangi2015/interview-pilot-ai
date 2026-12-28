@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InterviewPilot</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;width:min(92%,900px);background:#f6f5ee;color:#153932;font:16px/1.5 system-ui}
+header,section{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font:normal clamp(38px,6vw,68px) Georgia;letter-spacing:-.04em;margin:28px 0 10px}
+article{background:white;padding:24px;border:1px solid #daded6;border-radius:18px;margin:20px 0}
+label{flex:1;min-width:220px}textarea{display:block;width:100%;margin:8px 0 18px;padding:12px;background:#fafbf8;border:1px solid #cad6cf;border-radius:10px;font:inherit}
+button{color:white;background:#125c4c;border:none;padding:11px 20px;border-radius:30px;font:inherit;cursor:pointer}
+a{color:#126356}small{color:#546d65}li{padding:10px 0;border-bottom:1px solid #eee}
+</style>
+<header><b>◈ InterviewPilot</b><small>Local workspace · No email access</small></header>
+<h1>Prepare for your next interview</h1>
+<p>Find topics to review and practice one question at a time.</p>
+<article><form id="setup" autocomplete="off">
+<section><label>Job description<textarea required rows="6" id="job" placeholder="Paste the role requirements"></textarea></label>
+<label>CV<textarea required rows="6" id="cv" placeholder="Paste relevant experience"></textarea></label></section>
+<label>Interviewer notes · optional<textarea id="profile" rows="2" placeholder="Public professional interests or experience"></textarea></label>
+<p><label><input id="model" type="checkbox"> Add a question with local Ollama</label></p>
+<header><button id="submitBtn">Build practice plan →</button><button type="reset">Clear session</button></header>
+</form><p id="statusMsg" role="status"></p></article>
+<article id="results" hidden><h2>Topics to review</h2><small>Keyword matches only. Topic links open external documentation.</small>
+<ol id="topics"></ol><h2 id="counter"></h2><p id="question"></p>
+<textarea id="answer" placeholder="Practice your answer here. It stays in this tab." rows="4"></textarea>
+<button id="next">Next question →</button></article>
+<script>
+let questions=[], i=0, version=0;
+function show(){
+ counter.textContent='Question '+(i+1)+' of '+questions.length;
+ question.textContent=questions[i]; answer.value='';
+ next.textContent=i===questions.length-1?'Practice again':'Next question →';
+}
+next.onclick=()=>{i=(i+1)%questions.length;show()};
+setup.onreset=()=>{version++;results.hidden=true;questions=[];topics.replaceChildren();question.textContent=answer.value=statusMsg.textContent='';submitBtn.disabled=false};
+setup.onsubmit=async e=>{
+ e.preventDefault();const run=++version;
+ results.hidden=true;submitBtn.disabled=true;statusMsg.textContent='Preparing questions…';
+ try{
+ const response=await fetch('/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({job:job.value,cv:cv.value,profile:profile.value,ollama:model.checked})});
+ if(!response.ok)throw Error();
+ const data=await response.json();if(run!==version)return;
+ topics.replaceChildren();
+ for(const row of data.plan){
+ const li=document.createElement('li'), a=document.createElement('a');
+ a.href=row.url;a.rel='noreferrer';a.target='_blank';a.textContent=row.skill;
+ li.append(a,row.mentioned?' · Mentioned in CV':' · No CV mention',row.overlap?' · Also in interviewer notes':'');topics.append(li);
+ }
+ if(!data.plan.length)topics.textContent='No supported job keywords found. Try Python, SQL or Docker.';
+ questions=data.questions;i=0;show();statusMsg.textContent=data.mode;results.hidden=false;results.scrollIntoView();
+ }catch{if(run===version)statusMsg.textContent='Check input length and local server.'}
+ finally{if(run===version)submitBtn.disabled=false}
+};
+</script>
